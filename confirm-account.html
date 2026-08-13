@@ -137,7 +137,7 @@
 
       const verifyURL = new URL("https://usmfaafboatvmylvsxkw.supabase.co/auth/v1/verify");
       verifyURL.searchParams.set("token", tokenHash);
-      verifyURL.searchParams.set("type", "email");
+      verifyURL.searchParams.set("type", "signup");
       verifyURL.searchParams.set("redirect_to", "glitterwitch://auth");
 
       button.href = verifyURL.toString();
