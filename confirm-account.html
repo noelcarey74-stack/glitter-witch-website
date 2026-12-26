@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Confirm your Glitter Witch account</title>
   <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
   <style>
     :root {
       color-scheme: dark;
@@ -106,41 +107,65 @@
       color: #ff9898;
       line-height: 1.45;
     }
+
+    [hidden] { display: none !important; }
+    .button:disabled { opacity: .6; cursor: default; }
+    label { display: block; margin: 18px 0 6px; text-align: left; font-size: 15px; }
+    input[type=password], input[type=text] {
+      width: 100%; padding: 14px 16px; border: 1px solid #5a2770; border-radius: 12px;
+      background: #0d0a0e; color: var(--text); font-size: 17px;
+    }
+    .show { display: flex; align-items: center; gap: 8px; color: var(--muted); }
   </style>
 </head>
 <body>
   <main class="card">
     <div class="moon" aria-hidden="true">☾✦</div>
-    <h1>Confirm your Glitter Witch account</h1>
-    <p>Tap the button below to finish confirming your email address. You’ll then return to Glitter Witch.</p>
+    <h1 id="title">Confirm your Glitter Witch account</h1>
+    <p id="words">Tap the button below to finish confirming your email address.</p>
 
-    <a id="confirmButton" class="button" href="#">Confirm My Account</a>
+    <button id="start" class="button" type="button">Confirm My Account</button>
+    <p id="once" class="small">For your security, this confirmation link can only be used once.</p>
 
-    <p class="small">For your security, this confirmation link can only be used once.</p>
-    <div id="errorMessage" class="error" role="alert">
-      This confirmation link is incomplete or no longer valid. Please return to Glitter Witch and request a new confirmation email.
-    </div>
+    <div id="errorMessage" class="error" role="alert"></div>
   </main>
 
   <script>
     (() => {
-      const params = new URLSearchParams(window.location.search);
-      const tokenHash = params.get("token_hash");
-      const button = document.getElementById("confirmButton");
-      const error = document.getElementById("errorMessage");
+      // The publishable key is meant to be public: it only lets this page ask, never see anyone's data.
+      const ask = async (path, method, body, session) => {
+        const reply = await fetch("https://usmfaafboatvmylvsxkw.supabase.co/auth/v1/" + path, {
+          method,
+          headers: { apikey: "sb_publishable_1N4krBA5_PeDQqVeG8AmwQ_oTzO6DyG", "Content-Type": "application/json", ...(session ? { Authorization: "Bearer " + session } : {}) },
+          body: body && JSON.stringify(body)
+        });
+        const told = await reply.json().catch(() => ({}));
+        if (!reply.ok) throw Object.assign(new Error(told.msg || told.message || ""), { status: reply.status, code: told.error_code });
+        return told;
+      };
+      const busy = "That didn't go through. Please check your internet connection and try again.";
+      const token = new URLSearchParams(location.search).get("token_hash");
+      const at = (id) => document.getElementById(id);
+      const say = (words) => { at("errorMessage").textContent = words; at("errorMessage").style.display = words ? "block" : "none"; };
+      const gone = "This confirmation link has been used or is out of date. Try signing in to the Glitter Witch app. If that doesn't work, create your account again to get a new link.";
 
-      if (!tokenHash) {
-        button.style.display = "none";
-        error.style.display = "block";
-        return;
-      }
+      if (!token) { at("start").hidden = at("once").hidden = true; say(gone); return; }
 
-      const verifyURL = new URL("https://usmfaafboatvmylvsxkw.supabase.co/auth/v1/verify");
-      verifyURL.searchParams.set("token", tokenHash);
-      verifyURL.searchParams.set("type", "signup");
-      verifyURL.searchParams.set("redirect_to", "glitterwitch://auth");
-
-      button.href = verifyURL.toString();
+      at("start").onclick = async () => {
+        say(""); at("start").disabled = true;
+        try {
+          const session = (await ask("verify", "POST", { type: "signup", token_hash: token })).access_token;
+          history.replaceState(null, "", location.pathname);
+          at("start").hidden = at("once").hidden = true;
+          at("title").textContent = "Your account is confirmed";
+          at("words").textContent = "Open the Glitter Witch app and sign in.";
+          if (session) ask("logout?scope=local", "POST", null, session).catch(() => {});
+        } catch (error) {
+          const used = error.status >= 400 && error.status < 500 && error.status !== 429;
+          at("start").hidden = at("once").hidden = used; say(used ? gone : busy);
+        }
+        at("start").disabled = false;
+      };
     })();
   </script>
 </body>
