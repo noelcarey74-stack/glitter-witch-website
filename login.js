@@ -24,8 +24,11 @@ export function logOut() { const s = read(); keep(null); if (s?.token) auth("/lo
 export async function openWith(how) { const a = await plain({ action: "my.open", ...how }); keep({ pass: a.pass }); }
 
 const room = document.querySelector("[data-login]");
-async function onward() { const a = await ask({ action: "me.open" }); if (a.staff) keep({ ...read(), staff: true }); location.replace(a.staff ? "desk.html" : "my.html"); }
-async function start() { if (loggedIn()) try { return await onward(); } catch (e) { if (e.status !== 401) { login(); return tell(e.message); } } login(); }
+/** Somebody halfway through an order goes back to it. Remembered for a day, in case the confirming email opens a new window. */
+const PAGES = { star: "name-a-star.html", map: "print-your-stars.html", reading: "readings.html" };
+const buying = () => { let k = new URLSearchParams(location.search).get("for"); if (!k) try { const w = JSON.parse(localStorage.getItem("gw-waiting")); if (w?.at > Date.now() - 864e5) k = w.kind; } catch {} return Object.hasOwn(PAGES, k || "") ? PAGES[k] : ""; };
+async function onward() { const a = await ask({ action: "me.open" }); if (a.staff) keep({ ...read(), staff: true }); location.replace(a.staff ? "desk.html" : buying() ? buying() + "?in=1" : "my.html"); }
+async function start() { if (loggedIn()) try { return await onward(); } catch (e) { if (e.status !== 401) { login(); return tell(e.message); } } if (new URLSearchParams(location.search).has("for")) join(); else login(); }
 function tell(t, good) { const p = room.querySelector(".tell") || room.querySelector("form").appendChild(el("p")); p.className = "tell " + (good ? "good" : "shop-message"); p.setAttribute("role", good ? "status" : "alert"); p.textContent = t; }
 const field = (label, input, note) => el("div", { className: "field" }, el("label", { htmlFor: input.id, textContent: label }), input, note ? el("small", { textContent: note }) : null);
 const mail = (value) => el("input", { type: "email", id: "email", autocomplete: "username", inputMode: "email", required: true, maxLength: 200, value: value || "" });
@@ -38,7 +41,7 @@ function form(title, words, fields, button, does, ...more) {
 }
 function login(was) {
   const email = mail(was), pass = word("current-password"), typed = () => { if (email.value.trim() && email.checkValidity()) return email.value.trim(); email.focus(); throw new Error("Type your email address first, then press that again."); };
-  form("Log in", "One login for your readings, your stars and your messages. If you have the Glitter Witch app, use the same one.", [field("Email address", email), field("Password", pass)], "Log in", async () => {
+  form("Log in", buying() ? "Then you'll go straight back to your order. Everything you typed is kept." : "One login for your readings, your stars and your messages. If you have the Glitter Witch app, use the same one.", [field("Email address", email), field("Password", pass)], "Log in", async () => {
     try { keep(taken(await auth("/token?grant_type=password", { email: email.value.trim(), password: pass.value }))); } catch (e) { throw new Error(e.code === "email_not_confirmed" ? "Please press the button in the email we sent you first. It may be in your spam folder." : e.status === 429 ? "That's a lot of tries. Please wait a few minutes, then try again." : e.status >= 400 && e.status < 500 ? "That email or password isn't right." : e.message); }
     await onward();
   }, link("Forgot your password?", async () => { try { await auth("/recover", { email: typed() }); } catch (e) { if (e.status === 429) throw new Error("An email was sent a moment ago. Please wait a minute, then try again."); throw e; } tell("If that address has a login, an email is on its way with a button to choose a new password. Please check your spam folder too.", true); }),
@@ -47,7 +50,7 @@ function login(was) {
 }
 function join(was) {
   const email = mail(was), pass = word("new-password"); pass.minLength = 6;
-  form("Make your login", "Use the same email address you order with, and everything you've ordered will be there.", [field("Email address", email), field("Choose a password", pass, "At least 6 characters.")], "Make my login", async () => {
+  form(buying() ? "Nearly there. Make your login" : "Make your login", buying() ? "It's free, and it keeps everything you buy on your own page, so you can open it any time. Then you'll go straight back to your order." : "Use the same email address you order with, and everything you've ordered will be there.", [field("Email address", email), field("Choose a password", pass, "At least 6 characters.")], "Make my login", async () => {
     if (pass.value.length < 6) throw new Error("Your password must be at least 6 characters.");
     try { await auth("/signup", { email: email.value.trim(), password: pass.value }); } catch (e) { throw new Error(e.code === "weak_password" ? "Please choose a stronger password." : e.code === "user_already_exists" ? "That address already has a login. Please log in instead." : e.status === 429 ? "An email was sent a moment ago. Please wait a minute, then try again." : "That didn't go through. Please try again."); }
     const to = email.value.trim(); login(to); tell(`We've sent an email to ${to}. Press the button in it, then come back and log in. Look in your spam folder too, and mark it as not spam if it's there. If you already had a login, just use that.`, true);
@@ -55,6 +58,6 @@ function join(was) {
 }
 function code(email) {
   const c = el("input", { type: "text", id: "code", autocomplete: "one-time-code", autocapitalize: "characters", spellcheck: false, required: true, maxLength: 12, placeholder: "ABCD-2345" });
-  form("Check your email", `If you've ordered with ${email}, a code is on its way. If you can't see it, look in your spam folder.`, [field("The code from the email", c, "It lasts half an hour. We send one every ten minutes at most, so there's no need to ask twice.")], "Open my page", async () => { await openWith({ email, code: c.value }); location.replace("my.html"); }, link("Back to log in", () => login(email)));
+  form("Check your email", `If you've ordered with ${email}, a code is on its way. If you can't see it, look in your spam folder.`, [field("The code from the email", c, "It lasts half an hour. We send one every ten minutes at most, so there's no need to ask twice.")], "Open my page", async () => { await openWith({ email, code: c.value }); await onward(); }, link("Back to log in", () => login(email)));
 }
 if (room) start();

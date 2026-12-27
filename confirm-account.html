@@ -158,7 +158,7 @@
           history.replaceState(null, "", location.pathname);
           at("start").hidden = at("once").hidden = true;
           at("title").textContent = "Your account is confirmed";
-          at("words").textContent = "Log in at glitterwitch.ie or in the Glitter Witch app.";
+          at("words").innerHTML = '<a href="login.html">Log in at glitterwitch.ie</a> or in the Glitter Witch app. If you were ordering something, log in and you\'ll go back to it.';
           if (session) ask("logout?scope=local", "POST", null, session).catch(() => {});
         } catch (error) {
           const used = error.status >= 400 && error.status < 500 && error.status !== 429;

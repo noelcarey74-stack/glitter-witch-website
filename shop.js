@@ -6,7 +6,7 @@ export async function ask(body, token) {
   if (!r.ok) throw Object.assign(new Error(answer.message || "Something went wrong. Please try again."), { status: r.status }); return answer;
 }
 const euro = (c) => c % 100 ? `€${(c / 100).toFixed(2)}` : `€${c / 100}`, main = $("main"), kind = main?.dataset.kind;
-const box = $(".shop-message"), say = (t) => { if (!box) return; box.textContent = t || ""; box.hidden = !t; if (t) box.scrollIntoView({ block: "center", behavior: "smooth" }); };
+const box = $(".shop-message"), say = (t, good) => { if (!box) return; box.textContent = t || ""; box.hidden = !t; box.classList.toggle("good", !!good); if (t) box.scrollIntoView({ block: "center", behavior: "smooth" }); };
 
 if ($("[data-price]")) ask({ action: "offers" }).then((o) => {
   $$("[data-price]").forEach((e) => { e.textContent = euro(o.prices[e.dataset.price || kind]); });
@@ -30,9 +30,13 @@ function order() {
   });
   /* back from the payment page: everything typed is still here */
   // Somebody logged in doesn't have to type what they have already told us. Nothing they typed here is touched.
-  import("./login.js").then(async (l) => { if (!l.loggedIn()) return; const a = await l.ask({ action: "me.open" }); if (a.staff) return; const d = a.details || {}, fill = (n, v) => { const f = field(n); if (f && !f.value && v) f.value = v; }; fill("email", a.email); fill("country", d.country); fill("buyer", d.name || a.name); if (kind === "reading") { fill("name", d.name || a.name); fill("date", d.date); fill("time", d.time); const holder = $(".place[data-place=place]"), town = holder && $("input", holder); if (d.place && town && !town.value) { places.place = d.place; town.value = d.place.name; holder.classList.add("chosen"); } } changed(); }).catch(() => {});
-  try { const was = JSON.parse(sessionStorage.getItem(saved)); if (was) { for (const [k, v] of Object.entries(was.details)) if (typeof v === "string" && field(k)) field(k).value = v; (was.details.focus || []).forEach((k) => { $(`[name=focus][value=${k}]`).checked = true; }); if (was.details.place) { places.place = was.details.place; $("#place").value = was.details.place.name; $("#place").closest(".place").classList.add("chosen"); } field("email").value = was.email; } } catch {}
-  if (new URLSearchParams(location.search).has("back")) say("Nothing was charged. Your details are still here if you'd like to carry on.");
+  const login = import("./login.js"), whoBox = $("[data-who]"), just = new URLSearchParams(location.search).has("in");
+  /** Off to log in, with everything typed kept for when they come back, even if their email opens a new window. */
+  const toLogin = () => { remember(); try { localStorage.setItem("gw-waiting", JSON.stringify({ kind, at: Date.now(), was: sessionStorage.getItem(saved) })); } catch {} location.assign("login.html?for=" + kind); };
+  login.then(async (l) => { if (!l.loggedIn()) return; const a = await l.ask({ action: "me.open" }); if (a.staff) { whoBox.textContent = "You're logged in to the desk. To buy something, log out and use a different email address."; return; } field("email").value = a.email; const out = Object.assign(document.createElement("button"), { type: "button", className: "text-button", textContent: "Not you? Log out" }); out.onclick = () => l.logOut(); whoBox.replaceChildren(document.createTextNode(`Logged in as ${a.email}. Your order and receipt are sent there, and kept on your own page.`), out); const d = a.details || {}, fill = (n, v) => { const f = field(n); if (f && !f.value && v) f.value = v; }; fill("country", d.country); fill("buyer", d.name || a.name); if (kind === "reading") { fill("name", d.name || a.name); fill("date", d.date); fill("time", d.time); const holder = $(".place[data-place=place]"), town = holder && $("input", holder); if (d.place && town && !town.value) { places.place = d.place; town.value = d.place.name; holder.classList.add("chosen"); } } changed(); }).catch(() => {});
+  try { const kept = JSON.parse(localStorage.getItem("gw-waiting")); if (kept?.kind === kind) { localStorage.removeItem("gw-waiting"); if (!sessionStorage.getItem(saved) && kept.was && kept.at > Date.now() - 864e5) sessionStorage.setItem(saved, kept.was); } } catch {}
+  try { const was = JSON.parse(sessionStorage.getItem(saved)); if (was) { for (const [k, v] of Object.entries(was.details)) if (typeof v === "string" && field(k)) field(k).value = v; (was.details.focus || []).forEach((k) => { $(`[name=focus][value=${k}]`).checked = true; }); if (was.details.place) { places.place = was.details.place; $("#place").value = was.details.place.name; $("#place").closest(".place").classList.add("chosen"); } } } catch {}
+  if (new URLSearchParams(location.search).has("back")) say("Nothing was charged. Your details are still here if you'd like to carry on."); else if (just) say("You're logged in, and everything you typed is still here. Tick the box, then press the button to pay.", true);
   /* the live preview */
   const papers = $("[data-papers]"); let timer, turn = 0, tools;
   const EXAMPLE = { place: { name: "Cork, Ireland", latitude: 51.898, longitude: -8.4706, zone: "Europe/Dublin" }, date: "2026-06-20", time: "23:30" };
@@ -47,7 +51,8 @@ function order() {
       papers.replaceChildren(...made.map((p) => tools.show(p, 720, true))); papers.classList.toggle("pair", made.length > 1); $(".preview-label").textContent = label;
     } catch (e) { if (mine === turn) papers.replaceChildren(Object.assign(document.createElement("p"), { className: "quiet", textContent: "The preview couldn't open on this device. You can still order." })); console.error(e); }
   }
-  function changed() { try { sessionStorage.setItem(saved, JSON.stringify({ details: read(), email: field("email").value })); } catch {} clearTimeout(timer); timer = setTimeout(preview, 350); }
+  function remember() { try { sessionStorage.setItem(saved, JSON.stringify({ details: read() })); } catch {} }
+  function changed() { remember(); clearTimeout(timer); timer = setTimeout(preview, 350); }
   form.addEventListener("input", (e) => { e.target.closest(".field")?.classList.remove("wrong"); if (box && !box.hidden) say(""); changed(); });
   form.addEventListener("change", (e) => { if (e.target.name === "focus" && $$("[name=focus]:checked").length > 2) { e.target.checked = false; say("Please choose just two, so each gets the time it deserves."); } });
   form.addEventListener("submit", async (e) => {
@@ -56,10 +61,10 @@ function order() {
     if (wrong) { wrong.closest(".field").classList.add("wrong"); wrong.focus(); return say(wrong.id === "country" ? "Please choose the country you live in." : wrong.id === "place" ? "Please choose the town from the list, so its exact position is known." : `Please fill in: ${$("label", wrong.closest(".field")).textContent}.`); }
     if (kind === "reading" && !read().focus.length) return say("Please choose one or two things for your reading to look at.");
     if (!$("#consent").checked) return say("Please tick the box just above the button.");
-    button.disabled = true; try { const { url } = await ask({ action: "order", kind, email: field("email").value, consent: true, details: read() }); location.assign(url); } catch (err) { say(err.message); button.disabled = false; }
+    button.disabled = true; try { const l = await login; if (!l.loggedIn()) return toLogin(); const { url } = await l.ask({ action: "order", kind, email: field("email").value, consent: true, details: read() }); location.assign(url); } catch (err) { if (err.status === 401) return toLogin(); say(err.message); button.disabled = false; }
   });
   addEventListener("pageshow", (e) => { if (e.persisted) $(".order-button").disabled = false; });
-  if ($("#date")) $("#date").min = "1900-01-01"; preview();
+  if ($("#date")) $("#date").min = "1900-01-01"; preview().then(() => { if (just && !box.hidden) box.scrollIntoView({ block: "center", behavior: "instant" }); });
 }
 
 async function keepsake() {
