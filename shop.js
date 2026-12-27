@@ -55,15 +55,18 @@ function order() {
   function changed() { remember(); clearTimeout(timer); timer = setTimeout(preview, 350); }
   form.addEventListener("input", (e) => { e.target.closest(".field")?.classList.remove("wrong"); if (box && !box.hidden) say(""); changed(); });
   form.addEventListener("change", (e) => { if (e.target.name === "focus" && $$("[name=focus]:checked").length > 2) { e.target.checked = false; say("Please choose just two, so each gets the time it deserves."); } });
+  // Stripe's page can take a while on a phone, so the button says what is happening, and the phone gets to know Stripe early.
+  const press = $(".order-button"), face = [...press.childNodes]; const wait = (on) => { press.disabled = on; if (on) press.textContent = "One moment, opening the payment page…"; else press.replaceChildren(...face); };
+  document.head.append(Object.assign(document.createElement("link"), { rel: "preconnect", href: "https://checkout.stripe.com" }));
   form.addEventListener("submit", async (e) => {
     e.preventDefault(); say(""); const button = $(".order-button"); if (button.disabled) return;
     const wrong = $$("[required]", form).find((i) => !i.value.trim() || !i.checkValidity()) || (($("#place").required || $("#place").value.trim()) && !places.place ? $("#place") : null);
     if (wrong) { wrong.closest(".field").classList.add("wrong"); wrong.focus(); return say(wrong.id === "country" ? "Please choose the country you live in." : wrong.id === "place" ? "Please choose the town from the list, so its exact position is known." : `Please fill in: ${$("label", wrong.closest(".field")).textContent}.`); }
     if (kind === "reading" && !read().focus.length) return say("Please choose one or two things for your reading to look at.");
     if (!$("#consent").checked) return say("Please tick the box just above the button.");
-    button.disabled = true; try { const l = await login; if (!l.loggedIn()) return toLogin(); const { url } = await l.ask({ action: "order", kind, email: field("email").value, consent: true, details: read() }); location.assign(url); } catch (err) { if (err.status === 401) return toLogin(); say(err.message); button.disabled = false; }
+    wait(true); try { const l = await login; if (!l.loggedIn()) return toLogin(); const { url } = await l.ask({ action: "order", kind, email: field("email").value, consent: true, details: read() }); location.assign(url); } catch (err) { if (err.status === 401) return toLogin(); say(err.message); wait(false); }
   });
-  addEventListener("pageshow", (e) => { if (e.persisted) $(".order-button").disabled = false; });
+  addEventListener("pageshow", (e) => { if (e.persisted) wait(false); });
   if ($("#date")) $("#date").min = "1900-01-01"; preview().then(() => { if (just && !box.hidden) box.scrollIntoView({ block: "center", behavior: "instant" }); });
 }
 
