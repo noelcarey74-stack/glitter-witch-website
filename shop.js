@@ -77,8 +77,14 @@ async function keepsake() {
       const pdfs = {}, make = async (list, name) => pdfs[name] ||= new File([await tools.pdf(list)], name + ".pdf", { type: "application/pdf" });
       const save = async (list, name) => { const f = await make(list, name), a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(f), download: f.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
       const sets = o.kind === "reading" ? [["Save my reading", made, made[0].file]] : made.map((p) => [`Save the ${{ "Night sky poster": "poster", "Find My Star map": "star map" }[p.title] || "certificate"}`, [p], p.file]);
-      sets.forEach(([t, list, name], i) => button(t, () => save(list, name), !i));
-      if (navigator.canShare?.({ files: [new File([""], "a.pdf", { type: "application/pdf" })] })) button("Share", async () => { const files = []; for (const [, list, name] of sets) files.push(await make(list, name)); await navigator.share({ files }); });
+      // An iPhone only shows a PDF when a page tries to download one, so there the button opens the phone's own menu, with Save to Files in it.
+      const canShare = !!navigator.canShare?.({ files: [new File([""], "a.pdf", { type: "application/pdf" })] }), iPhone = canShare && (/iP(hone|ad|od)/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+      const share = async (some) => { const files = []; for (const [, list, name] of some) files.push(await make(list, name)); try { await navigator.share({ files }); } catch (e) { if (e.name === "NotAllowedError") say("Your pages are ready now. Please press the button once more."); else throw e; } };
+      if (iPhone) words.textContent = `To keep it, press ${sets.length === 1 ? "the gold button" : "a Save button"} and choose Save to Files. You can print it or send it to somebody from there too. We've emailed you this page, so you can always come back to it.`;
+      sets.forEach((s, i) => button(iPhone && sets.length === 1 ? "Save or share my reading" : s[0], () => iPhone ? share([s]) : save(s[1], s[2]), !i));
+      // Made ahead of time, because a phone only opens its menu straight after a press.
+      const ahead = (async () => { for (const [, list, name] of sets) await make(list, name); })().catch(() => {}); if (iPhone) { const all = [...actions.children], text = all.map((b) => b.textContent); all.forEach((b) => { b.disabled = true; b.textContent = "Getting it ready…"; }); ahead.then(() => all.forEach((b, i) => { b.disabled = false; b.textContent = text[i]; })); }
+      if (canShare && !(iPhone && sets.length === 1)) button("Share", () => share(sets));
       if (o.kind === "reading") { const plain = document.createElement("details"); plain.className = "sample"; plain.append(Object.assign(document.createElement("summary"), { textContent: "Read it as plain words" })); marked(o.result.reading).forEach((l) => l.kind === "page" || plain.append(Object.assign(document.createElement({ head: "h3", small: "h4" }[l.kind] || "p"), { textContent: (l.kind === "point" ? "✦ " : "") + l.text }))); papers.after(plain); }
     } catch (e) { console.error(e); papers.replaceChildren(); say("Your order is safe, but the pages couldn't be drawn on this device. Please try again, or open the email on another phone or computer."); }
   }
