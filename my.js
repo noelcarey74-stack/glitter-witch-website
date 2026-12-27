@@ -26,7 +26,7 @@ async function show(how) {
   kept.set(a.pass); say(""); title.textContent = "Your orders"; words.textContent = `Signed in as ${a.email}`;
   const when = (t) => new Date(t).toLocaleDateString("en-IE", { day: "numeric", month: "long", year: "numeric" });
   room.replaceChildren(a.orders.length ? el("ul", { className: "my-orders" }, ...a.orders.map((o) => el("li", {}, el("h2", { textContent: `${o.product}: ${o.who}` }), el("p", { textContent: `${when(o.paid_at)} · €${(o.cents / 100).toFixed(2)} · Order ${o.number}` }), o.link ? el("a", { className: "btn btn-primary", href: o.link, textContent: "Open and download" }) : el("p", { textContent: o.status === "refunded" ? "Refunded" : `Not ready to open yet. Glitter Witch is finishing your reading, and it will be with you ${a.turnaround}. We'll email you, and your download button will appear here.` })))) : el("p", { className: "quiet", textContent: "There are no orders here yet." }),
-    el("div", { className: "button-row" }, el("a", { className: "btn btn-secondary", href: "stars.html", textContent: "Order something new" }), Object.assign(el("button", { type: "button", className: "btn btn-secondary", textContent: "Sign out" }), { onclick: () => { kept.set(null); signIn(); } })));
+    el("div", { className: "button-row" }, Object.assign(el("button", { type: "button", className: "btn btn-secondary", textContent: "Sign out" }), { onclick: () => { kept.set(null); signIn(); } })));
 }
 function start() { const link = decodeURIComponent(location.hash.slice(1)); if (link) history.replaceState(null, "", location.pathname); if (link) show({ link }); else if (kept.get()) show({ pass: kept.get() }); else signIn(); }
 addEventListener("hashchange", () => location.hash && start()); start();
