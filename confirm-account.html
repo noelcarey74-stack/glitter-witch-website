@@ -147,7 +147,7 @@
       const token = new URLSearchParams(location.search).get("token_hash");
       const at = (id) => document.getElementById(id);
       const say = (words) => { at("errorMessage").textContent = words; at("errorMessage").style.display = words ? "block" : "none"; };
-      const gone = "This confirmation link has been used or is out of date. Try signing in to the Glitter Witch app. If that doesn't work, create your account again to get a new link.";
+      const gone = "This confirmation link has been used or is out of date. Try logging in at glitterwitch.ie or in the app. If that doesn't work, create your account again to get a new link.";
 
       if (!token) { at("start").hidden = at("once").hidden = true; say(gone); return; }
 
@@ -158,7 +158,7 @@
           history.replaceState(null, "", location.pathname);
           at("start").hidden = at("once").hidden = true;
           at("title").textContent = "Your account is confirmed";
-          at("words").textContent = "Open the Glitter Witch app and sign in.";
+          at("words").textContent = "Log in at glitterwitch.ie or in the Glitter Witch app.";
           if (session) ask("logout?scope=local", "POST", null, session).catch(() => {});
         } catch (error) {
           const used = error.status >= 400 && error.status < 500 && error.status !== 429;
