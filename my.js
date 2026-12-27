@@ -10,7 +10,7 @@ const COUNTRIES = "IE AT BE BG HR CY CZ DK EE FI FR DE GR HU IT LV LT LU MT NL P
 
 function orders(a) {
   const list = a.orders.map((o) => el("li", {}, el("h3", { textContent: `${o.product}: ${o.who}` }), el("p", { textContent: `${day(o.paid_at)} · €${(o.cents / 100).toFixed(2)} · Order ${o.number}` }), o.link ? el("a", { className: "btn btn-primary", href: o.link, textContent: "Open and download" }) : el("p", { className: "gold", textContent: o.status === "refunded" ? "Refunded" : `Not ready to open yet. Glitter Witch is finishing your reading, and it will be with you ${a.turnaround}. We'll email you, and your download button will appear here.` })));
-  return card("My orders", false, list.length ? el("ul", { className: "rows" }, ...list) : el("p", { textContent: "There are no orders here yet. If you've bought something, make sure you're logged in with the same email address you ordered with." }));
+  return card("My orders", false, list.length ? el("ul", { className: "rows" }, ...list) : el("p", { textContent: "There are no orders here yet. If you've bought something, make sure you're logged in with the same email address you ordered with." }), el("div", { className: "button-row" }, el("a", { className: "btn btn-secondary", href: "stars.html", textContent: a.orders.length ? "Order something new" : "See stars and readings" })));
 }
 function talk(a) {
   const list = el("div", { className: "talk" }), area = el("textarea", { id: "words", rows: 3, maxLength: 1500, placeholder: "Write to Glitter Witch" }); area.setAttribute("aria-label", "Write to Glitter Witch");
@@ -19,6 +19,8 @@ function talk(a) {
   return card("Messages", false, list, area, btn("Send", async () => { if (!area.value.trim()) return area.focus(); draw((await ask({ action: "me.message", words: area.value })).messages); area.value = ""; }, true), el("small", { className: "quiet", textContent: "We'll email you when there's an answer." }));
 }
 function saying(a) {
+  // The morning email is only offered once something sends it: "morning" in shop-settings.js.
+  if (!G.morning && !a.daily) return a.saying ? card("Today's affirmation", true, el("p", { className: "saying", textContent: a.saying })) : null;
   const tick = el("input", { type: "checkbox", checked: a.daily }); tick.onchange = async () => { tick.disabled = true; say(""); try { tick.checked = (await ask({ action: "me.daily", on: tick.checked })).daily; } catch (e) { tick.checked = !tick.checked; say(e.message); } tick.disabled = false; };
   return card("Today's affirmation", true, el("p", { className: "saying", textContent: a.saying || "A new one is on its way." }), el("label", { className: "tick" }, tick, el("span", { textContent: "Email me an affirmation every morning. I can stop whenever I like." })));
 }
