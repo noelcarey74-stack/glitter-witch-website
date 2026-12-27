@@ -1,6 +1,6 @@
 // The customer's own page: today's affirmation, every order, messages both ways and their details.
 import { ask, loggedIn, logOut, openWith } from "./login.js"; import { ask as plain } from "./shop.js"; import { towns } from "./lib/towns.js";
-const $ = (s) => document.querySelector(s), title = $("[data-title]"), words = $("[data-words]"), room = $("[data-my]"), box = $(".shop-message");
+const G = window.GW || {}, $ = (s) => document.querySelector(s), title = $("[data-title]"), words = $("[data-words]"), room = $("[data-my]"), box = $(".shop-message");
 const el = (tag, how = {}, ...kids) => { const e = Object.assign(document.createElement(tag), how); e.append(...kids.filter((k) => k != null)); return e; };
 const say = (t) => { box.textContent = t || ""; box.hidden = !t; if (t) box.scrollIntoView({ block: "center", behavior: "smooth" }); };
 const day = (t) => new Date(t).toLocaleDateString("en-IE", { day: "numeric", month: "long", year: "numeric" });
