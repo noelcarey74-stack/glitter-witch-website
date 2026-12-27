@@ -1,5 +1,5 @@
 // Ordering, previews and the customer's own page.
-import { towns } from "./lib/towns.js";
+import { towns } from "./lib/towns.js"; import { lines as marked } from "./lib/marks.js";
 const G = window.GW || {}, $ = (s, on = document) => on.querySelector(s), $$ = (s, on = document) => [...on.querySelectorAll(s)];
 export async function ask(body, token) {
   let r, answer; try { r = await fetch(G.api, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) }, body: JSON.stringify(body) }); answer = await r.json(); } catch { throw new Error("We can't reach Glitter Witch just now. Please check your connection and try again."); }
@@ -79,7 +79,7 @@ async function keepsake() {
       const sets = o.kind === "reading" ? [["Save my reading", made, made[0].file]] : made.map((p) => [`Save the ${{ "Night sky poster": "poster", "Find My Star map": "star map" }[p.title] || "certificate"}`, [p], p.file]);
       sets.forEach(([t, list, name], i) => button(t, () => save(list, name), !i));
       if (navigator.canShare?.({ files: [new File([""], "a.pdf", { type: "application/pdf" })] })) button("Share", async () => { const files = []; for (const [, list, name] of sets) files.push(await make(list, name)); await navigator.share({ files }); });
-      if (o.kind === "reading") { const plain = document.createElement("details"); plain.className = "sample"; plain.append(Object.assign(document.createElement("summary"), { textContent: "Read it as plain words" })); o.result.reading.split(/\n+/).filter(Boolean).forEach((l) => plain.append(Object.assign(document.createElement(l.startsWith("## ") ? "h3" : "p"), { textContent: l.replace(/^## /, "") }))); papers.after(plain); }
+      if (o.kind === "reading") { const plain = document.createElement("details"); plain.className = "sample"; plain.append(Object.assign(document.createElement("summary"), { textContent: "Read it as plain words" })); marked(o.result.reading).forEach((l) => l.kind === "page" || plain.append(Object.assign(document.createElement({ head: "h3", small: "h4" }[l.kind] || "p"), { textContent: (l.kind === "point" ? "✦ " : "") + l.text }))); papers.after(plain); }
     } catch (e) { console.error(e); papers.replaceChildren(); say("Your order is safe, but the pages couldn't be drawn on this device. Please try again, or open the email on another phone or computer."); }
   }
   look();
