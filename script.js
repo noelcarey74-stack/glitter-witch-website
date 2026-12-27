@@ -28,3 +28,6 @@ if ('IntersectionObserver' in window) {
 }
 
 document.querySelectorAll('[data-year]').forEach((node) => { node.textContent = new Date().getFullYear(); });
+
+// Somebody already logged in sees the way to their own page instead.
+try { if (localStorage.getItem('gw-login') || sessionStorage.getItem('gw-login')) document.querySelectorAll('.nav-login').forEach((a) => { a.textContent = 'My page'; }); } catch {}

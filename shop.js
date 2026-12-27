@@ -29,6 +29,8 @@ function order() {
     input.addEventListener("blur", close);
   });
   /* back from the payment page: everything typed is still here */
+  // Somebody logged in doesn't have to type what they have already told us. Nothing they typed here is touched.
+  import("./login.js").then(async (l) => { if (!l.loggedIn()) return; const a = await l.ask({ action: "me.open" }); if (a.staff) return; const d = a.details || {}, fill = (n, v) => { const f = field(n); if (f && !f.value && v) f.value = v; }; fill("email", a.email); fill("country", d.country); fill("buyer", d.name || a.name); if (kind === "reading") { fill("name", d.name || a.name); fill("date", d.date); fill("time", d.time); const holder = $(".place[data-place=place]"), town = holder && $("input", holder); if (d.place && town && !town.value) { places.place = d.place; town.value = d.place.name; holder.classList.add("chosen"); } } changed(); }).catch(() => {});
   try { const was = JSON.parse(sessionStorage.getItem(saved)); if (was) { for (const [k, v] of Object.entries(was.details)) if (typeof v === "string" && field(k)) field(k).value = v; (was.details.focus || []).forEach((k) => { $(`[name=focus][value=${k}]`).checked = true; }); if (was.details.place) { places.place = was.details.place; $("#place").value = was.details.place.name; $("#place").closest(".place").classList.add("chosen"); } field("email").value = was.email; } } catch {}
   if (new URLSearchParams(location.search).has("back")) say("Nothing was charged. Your details are still here if you'd like to carry on.");
   /* the live preview */
