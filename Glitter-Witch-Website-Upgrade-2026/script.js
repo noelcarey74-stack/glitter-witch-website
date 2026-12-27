@@ -28,15 +28,3 @@ if ('IntersectionObserver' in window) {
 }
 
 document.querySelectorAll('[data-year]').forEach((node) => { node.textContent = new Date().getFullYear(); });
-
-const launchDate = new Date('2026-08-24T00:00:00+01:00');
-const updateCountdown = () => {
-  document.querySelectorAll('[data-countdown]').forEach((node) => {
-    const distance = launchDate.getTime() - Date.now();
-    if (distance <= 0) { node.textContent = 'The shop is opening now'; return; }
-    const days = Math.ceil(distance / 86400000);
-    node.textContent = `${days} day${days === 1 ? '' : 's'} to go`;
-  });
-};
-updateCountdown();
-setInterval(updateCountdown, 3600000);

@@ -9,8 +9,7 @@ This is the complete upload-ready version for **glitterwitch.ie**.
 - Six pocket spell books added
 - Direct paperback links to Amazon Ireland
 - Direct Kindle links to Amazon UK
-- Ritual shop launch set for 24 August 2026
-- Dynamic launch countdown added
+- Ritual shop opening planned for the end of February 2027
 - Shop copy updated for Stripe checkout, ritual boxes and merchandise
 - Author, FAQ, guidance, contact and policy pages refreshed
 - Metadata and social-sharing image updated
