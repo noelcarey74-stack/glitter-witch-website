@@ -8,15 +8,16 @@ export async function ask(body, token) {
 const euro = (c) => c % 100 ? `€${(c / 100).toFixed(2)}` : `€${c / 100}`, main = $("main"), kind = main?.dataset.kind;
 const box = $(".shop-message"), say = (t, good) => { if (!box) return; box.textContent = t || ""; box.hidden = !t; box.classList.toggle("good", !!good); if (t) box.scrollIntoView({ block: "center", behavior: "smooth" }); };
 
-if ($("[data-price]")) ask({ action: "offers" }).then((o) => {
+const offers = $("[data-price]") && ask({ action: "offers" }).then((o) => {
   $$("[data-price]").forEach((e) => { e.textContent = euro(o.prices[e.dataset.price || kind]); });
   const left = $("[data-left]"); if (left) { left.textContent = o.readings_left ? `Your reading will be with you ${o.turnaround}.${o.readings_left <= 3 ? ` ${o.readings_left} left this week.` : ""}` : "This week's readings are all taken. Please come back in a few days."; if (!o.readings_left) $(".order-button").disabled = true; }
+  return o;
 }).catch((e) => { if (kind) say(e.message); });
 
 if (kind === "keepsake") keepsake(); else if (kind) order();
 
 function order() {
-  const form = $(".shop-form"), places = {}, saved = "gw-" + kind, field = (n) => form.elements[n];
+  let mine; const form = $(".shop-form"), places = {}, saved = "gw-" + kind, field = (n) => form.elements[n];
   const read = () => { const d = {}; for (const e of form.elements) if (e.name && e.name !== "focus" && e.name !== "email") d[e.name] = e.value.trim(); if (kind === "reading") d.focus = $$("[name=focus]:checked").map((e) => e.value); d.place = places.place || null; return d; };
   /* the town list */
   $$(".place").forEach((holder) => {
@@ -33,10 +34,17 @@ function order() {
   const login = import("./login.js"), whoBox = $("[data-who]"), just = new URLSearchParams(location.search).has("in");
   /** Off to log in, with everything typed kept for when they come back, even if their email opens a new window. */
   const toLogin = () => { remember(); try { localStorage.setItem("gw-waiting", JSON.stringify({ kind, at: Date.now(), was: sessionStorage.getItem(saved) })); } catch {} location.assign("login.html?for=" + kind); };
-  login.then(async (l) => { if (!l.loggedIn()) return; const a = await l.ask({ action: "me.open" }); if (a.staff) { whoBox.textContent = "You're logged in to the desk. To buy something, log out and use a different email address."; return; } field("email").value = a.email; const out = Object.assign(document.createElement("button"), { type: "button", className: "text-button", textContent: "Not you? Log out" }); out.onclick = () => l.logOut(); whoBox.replaceChildren(document.createTextNode(`Logged in as ${a.email}. Your order and receipt are sent there, and kept on your own page.`), out); const d = a.details || {}, fill = (n, v) => { const f = field(n); if (f && !f.value && v) f.value = v; }; fill("country", d.country); fill("buyer", d.name || a.name); if (kind === "reading") { fill("name", d.name || a.name); fill("date", d.date); fill("time", d.time); const holder = $(".place[data-place=place]"), town = holder && $("input", holder); if (d.place && town && !town.value) { places.place = d.place; town.value = d.place.name; holder.classList.add("chosen"); } } changed(); }).catch(() => {});
+  login.then(async (l) => { if (!l.loggedIn()) return; const a = await l.ask({ action: "me.open" }); if (a.staff) { whoBox.textContent = "You're logged in to the desk. To buy something, log out and use a different email address."; return; } field("email").value = a.email; const out = Object.assign(document.createElement("button"), { type: "button", className: "text-button", textContent: "Not you? Log out" }); out.onclick = () => l.logOut(); whoBox.replaceChildren(document.createTextNode(`Logged in as ${a.email}. Your order and receipt are sent there, and kept on your own page.`), out); const d = a.details || {}, fill = (n, v) => { const f = field(n); if (f && !f.value && v) f.value = v; }; mine = d.country; fill("country", d.country); if (land.selectedIndex < 0) land.value = ""; fill("buyer", d.name || a.name); if (kind === "reading") { fill("name", d.name || a.name); fill("date", d.date); fill("time", d.time); const holder = $(".place[data-place=place]"), town = holder && $("input", holder); if (d.place && town && !town.value) { places.place = d.place; town.value = d.place.name; holder.classList.add("chosen"); } } changed(); }).catch(() => {});
   try { const kept = JSON.parse(localStorage.getItem("gw-waiting")); if (kept?.kind === kind) { localStorage.removeItem("gw-waiting"); if (!sessionStorage.getItem(saved) && kept.was && kept.at > Date.now() - 864e5) sessionStorage.setItem(saved, kept.was); } } catch {}
   try { const was = JSON.parse(sessionStorage.getItem(saved)); if (was) { for (const [k, v] of Object.entries(was.details)) if (typeof v === "string" && field(k)) field(k).value = v; (was.details.focus || []).forEach((k) => { $(`[name=focus][value=${k}]`).checked = true; }); if (was.details.place) { places.place = was.details.place; $("#place").value = was.details.place.name; $("#place").closest(".place").classList.add("chosen"); } } } catch {}
   if (new URLSearchParams(location.search).has("back")) say("Nothing was charged. Your details are still here if you'd like to carry on."); else if (just) say("You're logged in, and everything you typed is still here. Tick the box, then press the button to pay.", true);
+  /* further away: only when the shop says so, and never for readings */
+  const land = $("#country"), about = land.closest(".field").querySelector("small");
+  offers?.then((o) => { if (!o?.world || kind === "reading") return;
+    const names = new Intl.DisplayNames(["en"], { type: "region" }), group = Object.assign(document.createElement("optgroup"), { label: "Rest of the world" }); group.append(...o.world.map((c) => [c, names.of(c)]).sort((x, y) => x[1].localeCompare(y[1])).map(([c, n]) => new Option(n, c))); land.append(group);
+    const tell = () => { about.textContent = o.world.includes(land.value) ? "Your payment goes through Link, a Stripe company. The price includes any tax, and Link emails your receipt." : "We sell to Ireland, the EU, Britain, America and many more."; };
+    if (!land.value) { let was; try { was = JSON.parse(sessionStorage.getItem(saved))?.details.country; } catch {} if (was || mine) land.value = was || mine; if (land.selectedIndex < 0) land.value = ""; } land.addEventListener("change", tell); tell();
+  });
   /* the live preview */
   const papers = $("[data-papers]"); let timer, turn = 0, tools;
   const EXAMPLE = { place: { name: "Cork, Ireland", latitude: 51.898, longitude: -8.4706, zone: "Europe/Dublin" }, date: "2026-06-20", time: "23:30" };
