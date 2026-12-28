@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Confirm your Glitter Witch account</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
   <style>
@@ -154,11 +155,19 @@
       at("start").onclick = async () => {
         say(""); at("start").disabled = true;
         try {
-          const session = (await ask("verify", "POST", { type: "signup", token_hash: token })).access_token;
+          const got = await ask("verify", "POST", { type: "signup", token_hash: token }), session = got.access_token;
           history.replaceState(null, "", location.pathname);
           at("start").hidden = at("once").hidden = true;
           at("title").textContent = "Your account is confirmed";
-          at("words").innerHTML = '<a href="login.html">Log in at glitterwitch.ie</a> or in the Glitter Witch app. If you were ordering something, log in and you\'ll go back to it.';
+          // Halfway through an order on this same phone or computer, with this same address: straight back to it, already logged in.
+          try {
+            const order = JSON.parse(localStorage.getItem("gw-waiting"));
+            if (session && got.refresh_token && order && order.at > Date.now() - 864e5 && order.who && order.who === (got.user && got.user.email || "").toLowerCase()) {
+              localStorage.setItem("gw-login", JSON.stringify({ token: session, again: got.refresh_token, until: Date.now() + (got.expires_in || 3600) * 1000 }));
+              at("words").textContent = "Taking you back to your order…"; location.replace("login.html"); return;
+            }
+          } catch {}
+          at("words").innerHTML = 'Were you ordering something? Go back to the page you were on and it will carry on from there. Or <a href="login.html">log in at glitterwitch.ie</a> or in the Glitter Witch app.';
           if (session) ask("logout?scope=local", "POST", null, session).catch(() => {});
         } catch (error) {
           const used = error.status >= 400 && error.status < 500 && error.status !== 429;

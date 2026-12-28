@@ -56,7 +56,9 @@ function order() {
   form.addEventListener("input", (e) => { e.target.closest(".field")?.classList.remove("wrong"); if (box && !box.hidden) say(""); changed(); });
   form.addEventListener("change", (e) => { if (e.target.name === "focus" && $$("[name=focus]:checked").length > 2) { e.target.checked = false; say("Please choose just two, so each gets the time it deserves."); } });
   // Stripe's page can take a while on a phone, so the button says what is happening, and the phone gets to know Stripe early.
-  const press = $(".order-button"), face = [...press.childNodes]; const wait = (on) => { press.disabled = on; if (on) press.textContent = "One moment, opening the payment page…"; else press.replaceChildren(...face); };
+  let signed = false; login.then((l) => { signed = l.loggedIn(); }).catch(() => {}); const press = $(".order-button"), face = [...press.childNodes]; const wait = (on) => { press.disabled = on; if (on) press.textContent = signed ? "One moment, opening the payment page…" : "One moment…"; else press.replaceChildren(...face); };
+  // Nobody should press "Order" and be surprised by a login. Until they are logged in, the button says what really comes next.
+  login.then((l) => { if (l.loggedIn()) return; const price = $("[data-price]", press); face.splice(0, face.length, document.createTextNode("Next: your free login")); if (!press.disabled) press.replaceChildren(...face); whoBox.textContent = `Two quick steps: first your free login, then you pay${price?.textContent ? " " + price.textContent : ""} on Stripe's secure page. Your order is then always on your own page.`; }).catch(() => {});
   document.head.append(Object.assign(document.createElement("link"), { rel: "preconnect", href: "https://checkout.stripe.com" }));
   form.addEventListener("submit", async (e) => {
     e.preventDefault(); say(""); const button = $(".order-button"); if (button.disabled) return;

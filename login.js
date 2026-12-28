@@ -37,12 +37,12 @@ const link = (text, does) => { const b = el("button", { type: "button", classNam
 function form(title, words, fields, button, does, ...more) {
   const go = el("button", { className: "btn btn-primary order-button", textContent: button }), f = el("form", { className: "shop-form", noValidate: true }, ...fields, go, ...more);
   f.onsubmit = async (e) => { e.preventDefault(); const bad = [...f.querySelectorAll("input")].find((i) => !i.checkValidity()); if (bad) { bad.focus(); return tell(bad.type === "email" ? "Please check your email address." : bad.type === "password" ? "Please type your password." : "Please type the code from the email."); } go.disabled = true; try { await does(); } catch (x) { tell(x.message || "That didn't go through. Please try again."); } go.disabled = false; };
-  room.replaceChildren(el("div", { className: "section-heading" }, el("div", { className: "eyebrow", textContent: "Your own page" }), el("h1", { textContent: title }), el("p", { textContent: words })), f); return f;
+  room.replaceChildren(el("div", { className: "section-heading" }, el("div", { className: "eyebrow", textContent: buying() ? "Step 1 of 2. Then you pay" : "Your own page" }), el("h1", { textContent: title }), el("p", { textContent: words })), f); return f;
 }
 function login(was) {
   const email = mail(was), pass = word("current-password"), typed = () => { if (email.value.trim() && email.checkValidity()) return email.value.trim(); email.focus(); throw new Error("Type your email address first, then press that again."); };
   form("Log in", buying() ? "Then you'll go straight back to your order. Everything you typed is kept." : "One login for your readings, your stars and your messages. If you have the Glitter Witch app, use the same one.", [field("Email address", email), field("Password", pass)], "Log in", async () => {
-    try { keep(taken(await auth("/token?grant_type=password", { email: email.value.trim(), password: pass.value }))); } catch (e) { throw new Error(e.code === "email_not_confirmed" ? "Please press the button in the email we sent you first. It may be in your spam folder." : e.status === 429 ? "That's a lot of tries. Please wait a few minutes, then try again." : e.status >= 400 && e.status < 500 ? "That email or password isn't right." : e.message); }
+    try { await enter(email.value.trim(), pass.value); } catch (e) { if (e.code === "email_not_confirmed") return waiting(email.value.trim(), pass.value); throw new Error(e.status === 429 ? "That's a lot of tries. Please wait a few minutes, then try again." : e.status >= 400 && e.status < 500 ? "That email or password isn't right." : e.message); }
     await onward();
   }, link("Forgot your password?", async () => { try { await auth("/recover", { email: typed() }); } catch (e) { if (e.status === 429) throw new Error("An email was sent a moment ago. Please wait a minute, then try again."); throw e; } tell("If that address has a login, an email is on its way with a button to choose a new password. Please check your spam folder too.", true); }),
   link("New here? Make your login", () => join(email.value.trim())), link("Ordered already? Email me a code instead", async () => { const e = typed(); await plain({ action: "my.link", email: e }); code(e); }));
@@ -53,8 +53,28 @@ function join(was) {
   form(buying() ? "Nearly there. Make your login" : "Make your login", buying() ? "It's free, and it keeps everything you buy on your own page, so you can open it any time. Then you'll go straight back to your order." : "Use the same email address you order with, and everything you've ordered will be there.", [field("Email address", email), field("Choose a password", pass, "At least 6 characters.")], "Make my login", async () => {
     if (pass.value.length < 6) throw new Error("Your password must be at least 6 characters.");
     try { await auth("/signup", { email: email.value.trim(), password: pass.value }); } catch (e) { throw new Error(e.code === "weak_password" ? "Please choose a stronger password." : e.code === "user_already_exists" ? "That address already has a login. Please log in instead." : e.status === 429 ? "An email was sent a moment ago. Please wait a minute, then try again." : "That didn't go through. Please try again."); }
-    const to = email.value.trim(); login(to); tell(`We've sent an email to ${to}. Press the button in it, then come back and log in. Look in your spam folder too, and mark it as not spam if it's there. If you already had a login, just use that.`, true);
+    // Somebody who already has a login, perhaps from the app, goes straight in instead of waiting for an email that won't come.
+    const to = email.value.trim(); try { await enter(to, pass.value); } catch (e) { if (e.code === "invalid_credentials") { login(to); return tell("It looks like that address already has a login, perhaps from the Glitter Witch app. Please type the password you use for it, or press Forgot your password."); } return waiting(to, pass.value); }
+    await onward();
   }, link("I already have a login", () => login(email.value.trim())));
+}
+const enter = async (email, password) => keep(taken(await auth("/token?grant_type=password", { email, password })));
+/** One thing left to do: press the button in the email. The password is only held on this page, so nobody has to type it again. */
+function waiting(email, password) {
+  try { const w = JSON.parse(localStorage.getItem("gw-waiting")); if (w) localStorage.setItem("gw-waiting", JSON.stringify({ ...w, who: email.toLowerCase() })); } catch {}
+  let busy = false, last = 0; const f = form("Check your email", "One quick step, and you only do it once.", [
+    el("p", { className: "sent-to" }, "We've sent an email to ", el("b", { textContent: email }), "."),
+    el("ol", { className: "steps-small" }, el("li", { textContent: "Open the email from Glitter Witch. If you can't see it, look in your spam folder." }), el("li", { textContent: "Press “Confirm email address” in it, then “Confirm My Account”." }), el("li", { textContent: buying() ? "Come back here and carry on. Everything you typed for your order is kept." : "Come back here and carry on." }))],
+  "I've done that, carry on", () => check(true),
+  link("Send the email again", async () => { try { await auth("/resend", { type: "signup", email }); } catch (e) { throw new Error(e.status === 429 ? "An email was sent a moment ago. Please wait a minute, then try again." : e.status ? "That didn't go through. Please try again." : e.message); } tell("Sent again. It can take a minute or two to arrive.", true); }),
+  link("Use a different email address", () => join()));
+  async function check(asked) {
+    if (busy || !asked && Date.now() - last < 5e3) return; busy = true; last = Date.now();
+    try { if (!loggedIn()) await enter(email, password); await onward(); } catch (e) { if (asked) throw new Error(e.code === "email_not_confirmed" ? "Not confirmed yet. Please press “Confirm email address” in the email first, then try again." : e.status === 429 ? "That's a lot of tries. Please wait a few minutes, then try again." : e.message || "That didn't go through. Please try again."); } finally { busy = false; }
+  }
+  // Coming back from the email carries on by itself.
+  const back = () => { if (!f.isConnected) { document.removeEventListener("visibilitychange", back); removeEventListener("focus", back); } else if (!document.hidden) { mine = null; check(false); } };
+  document.addEventListener("visibilitychange", back); addEventListener("focus", back); const top = room.querySelector("h1"); top.style.scrollMarginTop = "150px"; top.scrollIntoView();
 }
 function code(email) {
   const c = el("input", { type: "text", id: "code", autocomplete: "one-time-code", autocapitalize: "characters", spellcheck: false, required: true, maxLength: 12, placeholder: "ABCD-2345" });
