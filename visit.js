@@ -29,7 +29,8 @@ if (typeof document !== "undefined" && window.GW?.api) {
   let staff = false; try { staff = !!JSON.parse(sessionStorage.getItem("gw-login"))?.staff || localStorage.getItem("gw-desk-here") === "1"; } catch {}
   const v = { agent: navigator.userAgent, touch: navigator.maxTouchPoints, referrer: document.referrer, host: location.hostname, path: location.pathname, search: location.search, move: performance.getEntriesByType?.("navigation")[0]?.type, staff, robot: navigator.webdriver };
   const tell = (b) => fetch(window.GW.api, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).catch(() => {}), seen = look(v);
-  if (seen) tell({ action: "seen", ...seen });
+  let zone; try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {}
+  if (seen) tell({ action: "seen", ...seen, ...(seen.arrive ? { zone } : {}) }); // The shop turns the time zone into a country, and keeps only that.
   const here = new URL(location.href); if (here.searchParams.has("via")) { here.searchParams.delete("via"); history.replaceState(history.state, "", here); }
   const still = !staff && !navigator.webdriver && !ROBOT.test(navigator.userAgent.replace(/cubot/gi, "")), from = seen?.from || "site";
   if (still) {

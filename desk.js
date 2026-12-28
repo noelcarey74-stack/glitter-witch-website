@@ -62,7 +62,7 @@ async function visitorsPage() {
         card("Books they pressed on", "How many times an Amazon button was pressed. Amazon doesn't tell us who went on to buy.", bars(books.map(([x, n]) => ({ name: x.name, n, more: [x.paper[at] && `Paperback ${whole(x.paper[at])}`, x.kindle[at] && `Kindle ${whole(x.kindle[at])}`, main(x.from)].filter(Boolean).join(" · ") })), NONE)),
         card("How they move around", "The page they were on, then the page they went to.", bars(of(r.moves).slice(0, 8).map(([x, n]) => ({ name: x.name.join(" → "), n })), NONE)),
         card("Phone or computer", "", bars(of(r.devices).map(([x, n]) => ({ name: x.name, n })), NONE)),
-        card("Which country", "A good guess from their internet connection. Never the town.", bars(of(r.countries).slice(0, 12).map(([x, n]) => ({ name: x.name, n })), NONE))),
+        card("Which country", "A good guess from the time zone on their phone or computer. Never the town.", bars(of(r.countries).slice(0, 12).map(([x, n]) => ({ name: x.name, n })), NONE))),
       r.email[at] ? el("p", { textContent: `Your email address was pressed ${whole(r.email[at])} ${r.email[at] === 1 ? "time" : "times"}.` }) : "",
       el("p", { className: "quiet", textContent: `${r.first ? `Pages, buttons, countries and phones are counted from ${new Date(r.first + "T12:00:00Z").toLocaleDateString("en-IE", { day: "numeric", month: "long" })}. ` : ""}It counts visits, never who they are, and somebody who comes back later counts again. Phones and computers you've opened this desk on aren't counted.` }));
   };
