@@ -1,5 +1,5 @@
 // Carol's private page: every order, and the readings waiting for her.
-import { ask, loggedIn, logOut } from "./login.js";
+import { ask, loggedIn, logOut } from "./login.js"; import { starsOf } from "./reviews.js";
 const desk = document.querySelector("[data-desk]");
 const el = (tag, how = {}, ...kids) => { const e = Object.assign(document.createElement(tag), how); e.append(...kids.filter((k) => k != null)); return e; };
 const when = (t) => t ? new Date(t).toLocaleString("en-IE", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "", btn = (text, does, first) => { const b = el("button", { type: "button", className: "btn " + (first ? "btn-primary" : "btn-secondary"), textContent: text }); b.onclick = async () => { b.disabled = true; try { await does(b); } catch (e) { if (e.status === 401) return signIn(); tell(e.message); } b.disabled = false; }; return b; };
@@ -29,6 +29,7 @@ async function list(note, showOff) {
   desk.replaceChildren(el("h1", { textContent: "Admin desk" }), el("p", { textContent: `${a.room} of ${a.weekly} readings still open for orders this week.` }), sales, visitors || "", el("div", { className: "desk-halves" },
     el("section", {}, ...part(todo.length ? `Waiting for you (${todo.length})` : "Orders waiting for you", todo.map(row), "Nothing is waiting.")),
     el("section", {}, ...part(wrote.length ? `New messages (${wrote.length})` : "New messages", wrote.map((c) => line(c, c.words.length > 90 ? c.words.slice(0, 88) + "…" : c.words, c.unread > 1 ? `${c.unread} new` : "New")), "No new messages.")),
+    a.reviews ? el("section", {}, el("h2", { textContent: a.reviews.waiting ? `Reviews (${a.reviews.waiting} new)` : "Reviews" }), el("p", { className: a.reviews.waiting ? "todo" : "", textContent: a.reviews.waiting ? `${a.reviews.waiting} waiting for you to read.` : "No new reviews." }), el("p", { className: "quiet", textContent: `${a.reviews.shown} on the website. ${a.reviews.asked} ${a.reviews.asked === 1 ? "customer has" : "customers have"} been asked so far.` }), btn(a.reviews.waiting ? "Read them" : "See all reviews", () => reviewsPage(), a.reviews.waiting > 0)) : null,
     el("section", {}, el("h2", { textContent: "Morning affirmations" }), el("p", { textContent: s.today ? `Today: ${s.today}` : "None approved yet, so nobody gets one." }), s.tomorrow ? el("p", { textContent: `Tomorrow: ${s.tomorrow}` }) : null, el("p", { className: "quiet", textContent: `${s.people} ${s.people === 1 ? "person gets" : "people get"} it by email. ${s.ready} approved${s.waiting ? `, ${s.waiting} waiting for you to read` : ""}.` }), btn("Choose or write them", () => sayings())),
     el("section", {}, el("h2", { textContent: `Customers (${a.customers.length})` }), find, people)),
     ...part("All other orders", rest.map(row), "None yet."), ...(showOff ? part("Taken off the desk", off.map(row), "None.") : []), el("div", { className: "button-row" }, btn("Refresh", () => list()), off.length && !showOff ? btn(`Show ${off.length} taken off the desk`, () => list("", true)) : null, btn("Log out", async () => logOut())));
@@ -67,6 +68,19 @@ async function visitorsPage() {
       el("p", { className: "quiet", textContent: `${r.first ? `Pages, buttons, countries and phones are counted from ${new Date(r.first + "T12:00:00Z").toLocaleDateString("en-IE", { day: "numeric", month: "long" })}. ` : ""}It counts visits, never who they are, and somebody who comes back later counts again. Phones and computers you've opened this desk on aren't counted.` }));
   };
   const group = el("div", { className: "marks", role: "group" }, ...tabs); group.setAttribute("aria-label", "Which days"); desk.replaceChildren(home(), el("h1", { textContent: "Visitors" }), group, body); draw(); scrollTo(0, 0);
+}
+/** Reviews wait here until Carol has read them. Her answer can change; the customer's words and stars can't. */
+async function reviewsPage(note) {
+  const draw = (r, said) => {
+    const item = (v, state) => {
+      const answer = el("textarea", { className: "short", maxLength: 600, value: v.reply, placeholder: "Thank you so much…" }), box = el("details", { open: !!v.reply }, el("summary", { textContent: v.reply ? "Your answer" : "Write an answer (if you like)" }), answer, btn("Save my answer", async () => { const words = answer.value; draw(await ask({ action: "desk.review_reply", review: v.id, words }), !words.trim() ? "Your answer is gone." : state === "shown" ? "Saved. It's on the website under their review." : "Saved. It will show under their review once it's on the website."); })); answer.setAttribute("aria-label", "Your answer");
+      const why = el("div", { className: "review-why", hidden: true }, el("p", { textContent: "Why should this one be left off?" }), el("div", { className: "marks" }, ...Object.entries(r.reasons).map(([k, t]) => { const b = btn(t, async () => draw(await ask({ action: "desk.review_down", review: v.id, reason: k }), "Left off the website.")); b.className = "mark"; return b; })), el("p", { className: "quiet", textContent: "If none of these fit, it's a fair review and it should go up, even if it isn't glowing. You can answer it kindly instead." }));
+      return el("li", { className: "review" }, starsOf(v.stars), el("p", { className: "review-words", textContent: v.words }), el("p", { className: "review-who" }, el("b", { textContent: v.name || "A Glitter Witch customer" }), el("span", { textContent: `${v.product} · ${when(v.at)} · ${v.email}` })), state === "down" ? el("p", { className: "quiet", textContent: `Left off because: ${v.reason[0].toLowerCase()}${v.reason.slice(1)}.` }) : box,
+        el("div", { className: "button-row" }, state === "shown" ? null : btn("Put it on the website", async () => draw(await ask({ action: "desk.review_show", review: v.id }), "It's on the website now."), state === "waiting"), state === "down" ? null : btn(state === "shown" ? "Take it off" : "Leave it off", async () => { why.hidden = !why.hidden; })), why);
+    };
+    const part = (name, items, state, none) => items.length || none ? [el("h2", { textContent: name }), items.length ? el("ul", { className: "review-list" }, ...items.map((v) => item(v, state))) : el("p", { textContent: none })] : [];
+    desk.replaceChildren(home(), el("h1", { textContent: "Reviews" }), el("p", { textContent: "Customers are asked once, the day after their order arrives. Nothing goes on the website until you say so, and their words always stay as they wrote them." }), ...part("Waiting for you", r.waiting, "waiting", "Nothing is waiting."), ...part(`On the website (${r.shown.length})`, r.shown, "shown", "None yet."), ...part("Left off", r.down, "down")); if (said) tell(said, true);
+  }; draw(await ask({ action: "desk.reviews" }), note); scrollTo(0, 0);
 }
 /** Carol's list. Only the ones she has ticked are ever shown or sent. */
 async function sayings(note) {
